@@ -84,7 +84,7 @@ func ConvertIdentitiesToRecipients(path string, usePQ bool) error {
 }
 
 const USAGE = `Usage:
-  age-plugin-fido2-hmac [-s] [-a ALG] [-pq] -g
+  age-plugin-fido2-hmac [-s] [-a ALG] [--no-pq] -g
   age-plugin-fido2-hmac -y [FILE]
   age-plugin-fido2-hmac -m
 
@@ -92,7 +92,8 @@ Options:
     -g, --generate        Generate new credentials interactively.
     -s, --symmetric       Use symmetric encryption and use a new salt for every encryption.
                           The token must be present for every operation.
-    -pq, --post-quantum   Use post-quantum MLKEM768-X25519 hybrid encryption instead of X25519.
+    --no-pq               Use classic X25519 encryption instead of the default post-quantum
+                          MLKEM768-X25519 hybrid encryption.
     -y [FILE]             Read an identity file and output the corresponding recipient(s).
                           If FILE is "-" or not provided, reads from stdin.
     -m, --magic-identity  Print the magic identity to use when no identity is required.
@@ -114,9 +115,8 @@ Environment Variables:
                   /dev/hid* paths are ephemeral and fido2 tokens (mostly) have no identifier.
                   Therefore, it's in general not recommended to use this environment variable.
 
-  FIDO2_HMAC_PQ   Set to '1', 'true', or 'yes' to force post-quantum encryption (MLKEM768X25519)
-                  when using an identity as recipient. Set to '0', 'false', or 'no' to disable.
-                  If not set, you will be prompted interactively.`
+  FIDO2_HMAC_PQ   Set to '0', 'false', or 'no' to use classic X25519 instead of post-quantum
+                  encryption (MLKEM768X25519) when using an identity as recipient. Default: '1'.`
 
 func main() {
 	var (
@@ -126,6 +126,7 @@ func main() {
 		helpFlag            bool
 		versionFlag         bool
 		symmetricFlag       bool
+		noPostQuantumFlag   bool
 		postQuantumFlag     bool
 		identityToRecipient string
 		deprecatedMagicFlag bool
@@ -148,8 +149,12 @@ func main() {
 	flag.BoolVar(&symmetricFlag, "s", false, "")
 	flag.BoolVar(&symmetricFlag, "symmetric", false, "")
 
-	flag.BoolVar(&postQuantumFlag, "pq", false, "")
-	flag.BoolVar(&postQuantumFlag, "post-quantum", false, "")
+	flag.BoolVar(&noPostQuantumFlag, "no-pq", false, "")
+	flag.BoolVar(&noPostQuantumFlag, "no-post-quantum", false, "")
+
+	// kept for backwards compatibility, post-quantum is the default now
+	flag.BoolVar(&postQuantumFlag, "pq", true, "")
+	flag.BoolVar(&postQuantumFlag, "post-quantum", true, "")
 
 	flag.StringVar(&identityToRecipient, "y", "", "")
 
@@ -165,6 +170,8 @@ func main() {
 		flag.Usage()
 		os.Exit(0)
 	}
+
+	usePQ := postQuantumFlag && !noPostQuantumFlag
 
 	if deprecatedMagicFlag {
 		fmt.Print("AGE-PLUGIN-FIDO2-HMAC-1VE5KGMEJ945X6CTRM2TF76")
@@ -188,7 +195,7 @@ func main() {
 			}
 		}
 
-		result, err := plugin.NewCredentialsCli(algorithm, symmetricFlag, postQuantumFlag)
+		result, err := plugin.NewCredentialsCli(algorithm, symmetricFlag, usePQ)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Failed: %s", err)
 			os.Exit(1)
@@ -221,7 +228,7 @@ func main() {
 	}
 
 	if identityToRecipient != "" {
-		if err := ConvertIdentitiesToRecipients(identityToRecipient, postQuantumFlag); err != nil {
+		if err := ConvertIdentitiesToRecipients(identityToRecipient, usePQ); err != nil {
 			fmt.Fprintf(os.Stderr, "%s\n", err)
 			os.Exit(1)
 		}
@@ -251,23 +258,15 @@ func main() {
 		})
 		p.HandleIdentityEncodingAsRecipient(func(identity string) (age.Recipient, error) {
 			shouldUsePQ := func() (bool, error) {
-				usePQ := false
 				envPQ := os.Getenv("FIDO2_HMAC_PQ")
 				switch strings.ToLower(envPQ) {
-				case "1", "true", "yes":
-					usePQ = true
+				case "", "1", "true", "yes":
+					return true, nil
 				case "0", "false", "no":
-					usePQ = false
+					return false, nil
 				default:
-					// env not set or invalid value, ask interactively
-					var err error
-					usePQ, err = p.Confirm("Use post-quantum encryption (MLKEM768X25519)?", "yes", "no")
-					if err != nil {
-						return false, err
-					}
+					return false, fmt.Errorf("invalid value for FIDO2_HMAC_PQ: %q", envPQ)
 				}
-
-				return usePQ, nil
 			}
 
 			if plugin.IsDatalessIdentity(identity) {

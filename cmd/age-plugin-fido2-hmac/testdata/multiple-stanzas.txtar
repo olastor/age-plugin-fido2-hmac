@@ -4,11 +4,11 @@ exec age-keygen
 cp stdout identity0.txt
 
 ttyin -stdin yes-pin-no-identity
-exec age-plugin-fido2-hmac -g
+exec age-plugin-fido2-hmac --no-pq -g
 cp stdout identity1.txt
 
 ttyin -stdin no-pin-yes-identity
-exec age-plugin-fido2-hmac -g
+exec age-plugin-fido2-hmac --no-pq -g
 cp stdout identity2.txt
 
 exec bash -c 'cat identity0.txt identity1.txt identity2.txt | grep -vF 'age1pq' | grep -oP "age1.*" > recipients.txt'

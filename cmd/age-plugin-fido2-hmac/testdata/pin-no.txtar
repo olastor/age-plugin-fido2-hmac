@@ -1,11 +1,11 @@
 # fido key must have pin 1234
 
 ttyin -stdin no-pin-no-identity
-exec age-plugin-fido2-hmac -g
+exec age-plugin-fido2-hmac --no-pq -g
 cp stdout out1
 
 ttyin -stdin no-pin-yes-identity
-exec age-plugin-fido2-hmac -g
+exec age-plugin-fido2-hmac --no-pq -g
 cp stdout out2
 
 grep -count=1 'age1fido2-hmac' out1
