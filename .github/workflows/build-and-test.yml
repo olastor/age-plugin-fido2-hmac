@@ -2,201 +2,208 @@ name: Build and Test
 
 on:
   release:
-    types: [ "published" ]
+    types: ["published"]
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
 
 env:
-  GO_VERSION: '>=1.22.1'
+  GO_VERSION: ">=1.22.1"
   CGO_ENABLED: 1
 
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Set up Go
-      uses: actions/setup-go@v5
-      with:
-        go-version: ${{ env.GO_VERSION }}
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
 
-    - name: Install libfido2
-      run: sudo apt-get update && sudo apt-get install -y libfido2-dev
+      - name: Install libfido2
+        run: sudo apt-get update && sudo apt-get install -y libfido2-dev
 
-    - name: golangci-lint
-      uses: golangci/golangci-lint-action@v9
-      with:
-        version: latest
-      env:
-        CGO_ENABLED: ${{ env.CGO_ENABLED }}
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: latest
+        env:
+          CGO_ENABLED: ${{ env.CGO_ENABLED }}
 
   build-linux-amd64:
     runs-on: ubuntu-latest
     needs: lint
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Set up Go
-      uses: actions/setup-go@v5
-      with:
-        go-version: ${{ env.GO_VERSION }}
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
 
-    - name: Install libfido2
-      run: sudo apt-get install -y libfido2-dev
+      - name: Install libfido2
+        run: sudo apt-get install -y libfido2-dev
 
-    - name: Test
-      run: go test -v ./...
+      - name: Test
+        run: go test -v ./...
 
-    - name: Package
-      run: |
-        VERSION="$(git describe --tags --always)"
-        go build -ldflags "-X main.Version=$VERSION" -v ./cmd/...
-        DIR="$(mktemp -d)"
-        mkdir "$DIR/age-plugin-fido2-hmac"
-        cp LICENSE "$DIR/age-plugin-fido2-hmac"
-        mv age-plugin-fido2-hmac "$DIR/age-plugin-fido2-hmac"
-        tar -cvzf "age-plugin-fido2-hmac-$VERSION-linux-amd64.tar.gz" -C "$DIR" age-plugin-fido2-hmac
-      env:
-        CGO_ENABLED: ${{ env.CGO_ENABLED }}
-        GOARCH: amd64
+      - name: Package
+        run: |
+          VERSION="$(git describe --tags --always)"
+          go build -ldflags "-X main.Version=$VERSION" -v ./cmd/...
+          DIR="$(mktemp -d)"
+          mkdir "$DIR/age-plugin-fido2-hmac"
+          cp LICENSE "$DIR/age-plugin-fido2-hmac"
+          mv age-plugin-fido2-hmac "$DIR/age-plugin-fido2-hmac"
+          tar -cvzf "age-plugin-fido2-hmac-$VERSION-linux-amd64.tar.gz" -C "$DIR" age-plugin-fido2-hmac
+        env:
+          CGO_ENABLED: ${{ env.CGO_ENABLED }}
+          GOARCH: amd64
 
-    - name: Upload workflow artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: plugin-binaries-linux
-        path: age-plugin-fido2-hmac*
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-binaries-linux
+          path: age-plugin-fido2-hmac*
 
   build-darwin-arm64:
     runs-on: macos-latest
     needs: lint
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Set up Go
-      uses: actions/setup-go@v5
-      with:
-        go-version: ${{ env.GO_VERSION }}
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
 
-    - name: Set up Homebrew
-      id: set-up-homebrew
-      uses: Homebrew/actions/setup-homebrew@master
+      - name: Set up Homebrew
+        id: set-up-homebrew
+        uses: Homebrew/actions/setup-homebrew@main
 
-    - name: Install libfido2
-      run: brew install libfido2
+      - name: Install libfido2
+        run: brew install libfido2
 
-    - name: Test
-      run: go test -v ./...
+      - name: Test
+        run: go test -v ./...
 
-    - name: Package
-      run: |
-        VERSION="$(git describe --tags --always)"
-        go build -ldflags "-X main.Version=$VERSION" -v ./cmd/...
-        DIR="$(mktemp -d)"
-        mkdir "$DIR/age-plugin-fido2-hmac"
-        cp LICENSE "$DIR/age-plugin-fido2-hmac"
-        mv age-plugin-fido2-hmac "$DIR/age-plugin-fido2-hmac"
-        tar -cvzf "age-plugin-fido2-hmac-$VERSION-darwin-arm64.tar.gz" -C "$DIR" age-plugin-fido2-hmac
-      env:
-        CGO_ENABLED: ${{ env.CGO_ENABLED }}
-        GOARCH: arm64
+      - name: Package
+        run: |
+          VERSION="$(git describe --tags --always)"
+          go build -ldflags "-X main.Version=$VERSION" -v ./cmd/...
+          DIR="$(mktemp -d)"
+          mkdir "$DIR/age-plugin-fido2-hmac"
+          cp LICENSE "$DIR/age-plugin-fido2-hmac"
+          mv age-plugin-fido2-hmac "$DIR/age-plugin-fido2-hmac"
+          tar -cvzf "age-plugin-fido2-hmac-$VERSION-darwin-arm64.tar.gz" -C "$DIR" age-plugin-fido2-hmac
+        env:
+          CGO_ENABLED: ${{ env.CGO_ENABLED }}
+          GOARCH: arm64
 
-    - name: Upload workflow artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: plugin-binaries-darwin-arm64
-        path: age-plugin-fido2-hmac*
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-binaries-darwin-arm64
+          path: age-plugin-fido2-hmac*
 
   build-darwin-amd64:
     runs-on: macos-15-intel
     needs: lint
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Set up Go
-      uses: actions/setup-go@v5
-      with:
-        go-version: ${{ env.GO_VERSION }}
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
 
-    - name: Set up Homebrew
-      id: set-up-homebrew
-      uses: Homebrew/actions/setup-homebrew@master
+      - name: Set up Homebrew
+        id: set-up-homebrew
+        uses: Homebrew/actions/setup-homebrew@main
 
-    - name: Install libfido2
-      run: brew install libfido2
+      - name: Install libfido2
+        run: brew install libfido2
 
-    - name: Test
-      run: go test -v ./...
+      - name: Test
+        run: go test -v ./...
 
-    - name: Package
-      run: |
-        VERSION="$(git describe --tags --always)"
-        go build -ldflags "-X main.Version=$VERSION" -v ./cmd/...
-        DIR="$(mktemp -d)"
-        mkdir "$DIR/age-plugin-fido2-hmac"
-        cp LICENSE "$DIR/age-plugin-fido2-hmac"
-        mv age-plugin-fido2-hmac "$DIR/age-plugin-fido2-hmac"
-        tar -cvzf "age-plugin-fido2-hmac-$VERSION-darwin-amd64.tar.gz" -C "$DIR" age-plugin-fido2-hmac
-      env:
-        CGO_ENABLED: ${{ env.CGO_ENABLED }}
-        GOARCH: amd64
+      - name: Package
+        run: |
+          VERSION="$(git describe --tags --always)"
+          go build -ldflags "-X main.Version=$VERSION" -v ./cmd/...
+          DIR="$(mktemp -d)"
+          mkdir "$DIR/age-plugin-fido2-hmac"
+          cp LICENSE "$DIR/age-plugin-fido2-hmac"
+          mv age-plugin-fido2-hmac "$DIR/age-plugin-fido2-hmac"
+          tar -cvzf "age-plugin-fido2-hmac-$VERSION-darwin-amd64.tar.gz" -C "$DIR" age-plugin-fido2-hmac
+        env:
+          CGO_ENABLED: ${{ env.CGO_ENABLED }}
+          GOARCH: amd64
 
-    - name: Upload workflow artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: plugin-binaries-darwin-amd64
-        path: age-plugin-fido2-hmac*
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-binaries-darwin-amd64
+          path: age-plugin-fido2-hmac*
 
   build-windows-amd64:
     runs-on: windows-latest
     needs: lint
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Set up Go
-      uses: actions/setup-go@v5
-      with:
-        go-version: ${{ env.GO_VERSION }}
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
 
-    - name: Install libfido2
-      run: |
-        Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
-        Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
-        scoop bucket add keys.pub https://github.com/keys-pub/scoop-bucket
-        scoop install libfido2
+      - name: Install libfido2
+        run: |
+          Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+          Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
+          scoop bucket add keys.pub https://github.com/keys-pub/scoop-bucket
+          scoop install libfido2
 
-    - name: Test
-      run: go test -v ./...
+      - name: Test
+        run: go test -v ./...
 
-    - name: Package
-      run: |
-        $VERSION = git describe --tags --always
-        go build -ldflags "-X main.Version=$VERSION" -v ./cmd/...
-        $DIR = New-TemporaryFile | ForEach-Object { Remove-Item $_; New-Item -ItemType Directory -Path $_ }
-        New-Item -ItemType Directory -Path "$DIR/age-plugin-fido2-hmac"
-        Copy-Item LICENSE "$DIR/age-plugin-fido2-hmac/"
-        Move-Item age-plugin-fido2-hmac.exe "$DIR/age-plugin-fido2-hmac/"
-        $OLDDIR = Get-Location
-        Set-Location "$DIR"
-        Compress-Archive -Path age-plugin-fido2-hmac -DestinationPath age-plugin-fido2-hmac.zip
-        Set-Location "$OLDDIR"
-        Move-Item "$DIR/age-plugin-fido2-hmac.zip" "age-plugin-fido2-hmac-$VERSION-windows-amd64.zip"
-      env:
-        CGO_ENABLED: ${{ env.CGO_ENABLED }}
-        GOARCH: amd64
+      - name: Package
+        run: |
+          $VERSION = git describe --tags --always
+          go build -ldflags "-X main.Version=$VERSION" -v ./cmd/...
+          $DIR = New-TemporaryFile | ForEach-Object { Remove-Item $_; New-Item -ItemType Directory -Path $_ }
+          New-Item -ItemType Directory -Path "$DIR/age-plugin-fido2-hmac"
+          Copy-Item LICENSE "$DIR/age-plugin-fido2-hmac/"
+          Move-Item age-plugin-fido2-hmac.exe "$DIR/age-plugin-fido2-hmac/"
+          $OLDDIR = Get-Location
+          Set-Location "$DIR"
+          Compress-Archive -Path age-plugin-fido2-hmac -DestinationPath age-plugin-fido2-hmac.zip
+          Set-Location "$OLDDIR"
+          Move-Item "$DIR/age-plugin-fido2-hmac.zip" "age-plugin-fido2-hmac-$VERSION-windows-amd64.zip"
+        env:
+          CGO_ENABLED: ${{ env.CGO_ENABLED }}
+          GOARCH: amd64
 
-    - name: Upload workflow artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: plugin-binaries-windows-amd64
-        path: age-plugin-fido2-hmac*
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-binaries-windows-amd64
+          path: age-plugin-fido2-hmac*
 
   release:
     name: Upload release binaries
     if: github.event_name == 'release'
-    needs: ["lint", "build-linux-amd64", "build-darwin-amd64", "build-darwin-arm64", "build-windows-amd64"]
+    needs:
+      [
+        "lint",
+        "build-linux-amd64",
+        "build-darwin-amd64",
+        "build-darwin-arm64",
+        "build-windows-amd64",
+      ]
     permissions:
       contents: write
     runs-on: ubuntu-latest
