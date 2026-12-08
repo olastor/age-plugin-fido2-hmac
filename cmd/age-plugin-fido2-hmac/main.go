@@ -16,6 +16,8 @@ import (
 
 var Version string
 
+var findDevice = plugin.FindDevice
+
 // ConvertIdentitiesToRecipients reads identities from input and prints recipients to stdout.
 // If path is "-" or empty, reads from stdin. If usePQ is true, v2 identities use hybrid encryption.
 func ConvertIdentitiesToRecipients(path string, usePQ bool) error {
@@ -35,7 +37,7 @@ func ConvertIdentitiesToRecipients(path string, usePQ bool) error {
 	}
 
 	fmt.Fprintf(os.Stderr, "Please insert your token...\n")
-	device, err := plugin.FindDevice(50*time.Second, func(msg string) error {
+	device, err := findDevice(50*time.Second, func(msg string) error {
 		fmt.Fprintf(os.Stderr, "%s\n", msg)
 		return nil
 	})
@@ -70,10 +72,12 @@ func ConvertIdentitiesToRecipients(path string, usePQ bool) error {
 		}
 
 		if err := i.LoadSecret(pin); err != nil {
+			i.ClearSecret()
 			return err
 		}
 
 		recipient, err := i.Recipient()
+		i.ClearSecret()
 		if err != nil {
 			return fmt.Errorf("failed to derive recipient: %w", err)
 		}
