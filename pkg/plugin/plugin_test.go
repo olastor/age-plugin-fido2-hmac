@@ -2,11 +2,14 @@ package plugin
 
 import (
 	"crypto/rand"
+	"encoding/binary"
 	"fmt"
 	"strings"
 	"testing"
 
+	"filippo.io/age"
 	page "filippo.io/age/plugin"
+	"github.com/olastor/age-plugin-fido2-hmac/internal/bech32"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -125,4 +128,63 @@ func TestParseIdentities_Empty(t *testing.T) {
 	_, err := ParseIdentities(reader)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "no identities found")
+}
+
+func TestParseMalformedInput_ReturnsError(t *testing.T) {
+	encode := func(hrp string, data []byte) string {
+		s, err := bech32.Encode(hrp, data)
+		require.NoError(t, err)
+		return s
+	}
+	withVersion := func(version uint16, rest int) []byte {
+		data := make([]byte, 2+rest)
+		binary.BigEndian.PutUint16(data, version)
+		return data
+	}
+
+	recipients := map[string]string{
+		"no data":    encode(RECIPIENT_HRP, []byte{}),
+		"one byte":   encode(RECIPIENT_HRP, []byte{0}),
+		"v1 no pin":  encode(RECIPIENT_HRP, withVersion(1, 0)),
+		"v2 short":   encode(RECIPIENT_HRP, withVersion(2, 64)),
+		"v3 short":   encode(RECIPIENT_HRP, withVersion(3, 1216)),
+		"v3 no salt": encode(RECIPIENT_HRP, withVersion(3, 1216+1+31)),
+	}
+	for name, r := range recipients {
+		assert.NotPanics(t, func() {
+			_, err := ParseFido2HmacRecipient(r)
+			assert.Error(t, err, "recipient %s", name)
+		}, "recipient %s", name)
+	}
+
+	identities := map[string]string{
+		"one byte":  strings.ToUpper(encode(IDENTITY_HRP, []byte{1})),
+		"v1 no pin": strings.ToUpper(encode(IDENTITY_HRP, withVersion(1, 0))),
+		"v2 short":  strings.ToUpper(encode(IDENTITY_HRP, withVersion(2, 32))),
+	}
+	for name, i := range identities {
+		assert.NotPanics(t, func() {
+			_, err := ParseFido2HmacIdentity(i)
+			assert.Error(t, err, "identity %s", name)
+		}, "identity %s", name)
+	}
+
+	v2 := b64.EncodeToString(withVersion(2, 0))
+	pin := b64.EncodeToString([]byte{1})
+	salt := b64.EncodeToString(make([]byte, 32))
+	stanzas := map[string][]string{
+		"no args":         {},
+		"empty version":   {""},
+		"one byte":        {b64.EncodeToString([]byte{2})},
+		"v2 no share":     {v2},
+		"v2 four args":    {v2, "share", pin, salt},
+		"v2 empty pin":    {v2, "share", "", salt, salt},
+		"v2 two-byte pin": {v2, "share", b64.EncodeToString([]byte{1, 1}), salt, salt},
+	}
+	for name, args := range stanzas {
+		assert.NotPanics(t, func() {
+			_, err := ParseFido2HmacStanza(&age.Stanza{Type: PLUGIN_NAME, Args: args})
+			assert.Error(t, err, "stanza %s", name)
+		}, "stanza %s", name)
+	}
 }
