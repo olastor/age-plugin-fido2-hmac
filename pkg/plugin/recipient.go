@@ -133,3 +133,17 @@ func (r *Fido2HmacRecipient) Wrap(fileKey []byte) ([]*age.Stanza, error) {
 		return nil, fmt.Errorf("cannot to wrap to recipient with format version %x", r.Version)
 	}
 }
+
+func (r *Fido2HmacRecipient) WrapWithLabels(fileKey []byte) ([]*age.Stanza, []string, error) {
+	stanzas, err := r.Wrap(fileKey)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	var labels []string
+	if r.Version == 3 {
+		labels = []string{"postquantum"}
+	}
+
+	return stanzas, labels, nil
+}
