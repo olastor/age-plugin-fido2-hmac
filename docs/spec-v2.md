@@ -134,10 +134,21 @@ For _group 2_, the native X25519 or mlkem768x25519 stanza is used.
 
 For _group 1_, the first stanza **argument** (after the plugin name) is the base64-encoded version number of the stanza format ("2"). The second argument is the first argument of the native stanza after wrapping the file key: the X25519 ephemeral share for a version 2 recipient, or the mlkem768x25519 encapsulated key for a version 3 recipient. Both use stanza version "2"; they are told apart by the length of this argument, which is 43 characters only for the X25519 share. The remaining arguments are identitcal to the identity (excluding version number), i.e. three base64-encoded (unpadded) strings containing the data parts of the identity data.
 
+For a version 2 recipient (X25519):
+
 ```
 -> fido2-hmac <stanza version (2B)> <x25519 ephemeral share (32B)> <pin flag (1 byte)> <hmac salt (32 byte)> <cred id>
 <x25519 stanza body>
 ```
+
+For a version 3 recipient (MLKEM768-X25519):
+
+```
+-> fido2-hmac <stanza version (2B)> <mlkem768x25519 encapsulated key (1120B)> <pin flag (1 byte)> <hmac salt (32 byte)> <cred id>
+<mlkem768x25519 stanza body>
+```
+
+The encapsulated key is the 1088 byte ML-KEM-768 ciphertext followed by the 32 byte X25519 ephemeral share.
 
 The stanza **body** is for both groups identical to the native X25519 or mlkem768x25519 stanza body after wrapping the file key.
 
