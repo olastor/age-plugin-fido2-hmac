@@ -11,7 +11,7 @@ This plugin's purpose is to enable encryption and decryption of files with age a
 
 - Plugin Name: `fido2-hmac`
 - Binary Name: `age-plugin-fido2-hmac`
-- Recipient Prefix: `age1fido2-hmac` (or the native X25519 recipient prefix)
+- Recipient Prefix: `age1fido2-hmac` (or the native X25519 or MLKEM768-X25519 recipient prefix)
 - Identity Prefix: `AGE-PLUGIN-FIDO2-HMAC-`
 - Relying Party Name: `age-encryption.org`
 
@@ -114,20 +114,43 @@ The recipient (only used for _group 1_) consists of:
 - 32 bytes of a native age x25519 public key derived from the private key (the hmac secret)
 - the rest is identical to the data of a separate identity
 
-Note that _group 2_ uses native x25519 recipients instead of plugin recipients.
+Since version 3, the recipient can hold an MLKEM768-X25519 public key instead, which is the default for new recipients:
+
+```
++--------------+--------------------------------+---------------+------------+---------------------------------+
+| version (2B) | mlkem768x25519 pubkey (1216B)  | pin flag (1B) | salt (32B) | credential id (variable length) |
++--------------+--------------------------------+---------------+------------+---------------------------------+
+```
+
+- the recipient format version ("3")
+- 1216 bytes of a native age MLKEM768-X25519 public key (1184 bytes ML-KEM-768 followed by 32 bytes X25519), derived by using the hmac secret as the 32 byte seed of the private key
+- the rest is identical to version 2
+
+Note that _group 2_ uses native recipients instead of plugin recipients: an MLKEM768-X25519 recipient (`age1pq1...`) by default, or an X25519 recipient (`age1...`) if post-quantum encryption is turned off.
 
 ### Stanza
 
-For _group 2_, the native X25519 stanza is used.
+For _group 2_, the native X25519 or mlkem768x25519 stanza is used.
 
-For _group 1_, the first stanza **argument** (after the plugin name) is the base64-encoded version number of the stanza format ("2"). The second argument is the first X25519 stanza argument (the ephemeral share) after wrapping the file key. The remaining arguments are identitcal to the identity (excluding version number), i.e. three base64-encoded (unpadded) strings containing the data parts of the identity data.
+For _group 1_, the first stanza **argument** (after the plugin name) is the base64-encoded version number of the stanza format ("2"). The second argument is the first argument of the native stanza after wrapping the file key: the X25519 ephemeral share for a version 2 recipient, or the mlkem768x25519 encapsulated key for a version 3 recipient. Both use stanza version "2"; they are told apart by the length of this argument, which is 43 characters only for the X25519 share. The remaining arguments are identitcal to the identity (excluding version number), i.e. three base64-encoded (unpadded) strings containing the data parts of the identity data.
+
+For a version 2 recipient (X25519):
 
 ```
 -> fido2-hmac <stanza version (2B)> <x25519 ephemeral share (32B)> <pin flag (1 byte)> <hmac salt (32 byte)> <cred id>
 <x25519 stanza body>
 ```
 
-The stanza **body** is for both groups identical to the native X25519 stanza body after wrapping the file key.
+For a version 3 recipient (MLKEM768-X25519):
+
+```
+-> fido2-hmac <stanza version (2B)> <mlkem768x25519 encapsulated key (1120B)> <pin flag (1 byte)> <hmac salt (32 byte)> <cred id>
+<mlkem768x25519 stanza body>
+```
+
+The encapsulated key is the 1088 byte ML-KEM-768 ciphertext followed by the 32 byte X25519 ephemeral share.
+
+The stanza **body** is for both groups identical to the native X25519 or mlkem768x25519 stanza body after wrapping the file key.
 
 Note: Future versions may differentiate identity and stanza versions.
 
@@ -147,7 +170,7 @@ Note: Future versions may differentiate identity and stanza versions.
 6. Challenge the authenticator for the hmac output
   - Use the desired PIN preference (the internal secret changes dependent on it!)
   - Use the previously generated credential ID and salt
-7. Derive an X25519 public key using the 32 byte hmac output as a private key
+7. Derive an MLKEM768-X25519 public key using the 32 byte hmac output as the seed of the private key, or an X25519 public key using it as the private key if post-quantum encryption is turned off
 8. Discard the hmac output
 9. Ask the user which _group_ they belong to
 10. Encode the appropriate recipient and identity as specified above
@@ -160,15 +183,15 @@ The plugin MUST only use plugin recipients for wrapping.
 
 For _group 2_, encryption happens without any plugin interactions since the recipient is a native age recipient.
 
-For _group 1_, the encryption MUST use the age API to encrypt the file key to the X25519 public key in the plugin recipient. The PIN flag, salt and credential ID are copied into the stanza to enable future unwrapping.
+For _group 1_, the encryption MUST use the age API to encrypt the file key to the X25519 or MLKEM768-X25519 public key in the plugin recipient. The PIN flag, salt and credential ID are copied into the stanza to enable future unwrapping.
 
 ### File Key Unwrapping
 
-The plugin MUST try both plugin and native X25519 stanzas for unwrapping. It MUST only accept plugin identities.
+The plugin MUST try plugin stanzas as well as native X25519 and mlkem768x25519 stanzas for unwrapping. It MUST only accept plugin identities.
 
 For both _groups_, the hmac secret MUST be obtained by challenging the authenticator using the correct PIN flag, salt and credential ID (either obtained from the stanza or identity).
 
-The hmac output is interpreted as a native age identity of type X25519. The stanza body MUST be unwrapped using the native age API.
+The hmac output is interpreted as a native age identity of type X25519, or as the seed of a native age identity of type MLKEM768-X25519 for mlkem768x25519 stanzas. The stanza body MUST be unwrapped using the native age API.
 
 # References
 
