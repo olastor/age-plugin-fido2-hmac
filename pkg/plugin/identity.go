@@ -225,6 +225,8 @@ func (i *Fido2HmacIdentity) Wrap(fileKey []byte) ([]*age.Stanza, error) {
 }
 
 func (i *Fido2HmacIdentity) Unwrap(stanzas []*age.Stanza) ([]byte, error) {
+	defer i.ClearSecret()
+
 	if len(stanzas) == 0 {
 		return nil, fmt.Errorf("list of stanzas is empty")
 	}
@@ -274,8 +276,6 @@ func (i *Fido2HmacIdentity) Unwrap(stanzas []*age.Stanza) ([]byte, error) {
 		if i.secretKey == nil {
 			pin, err = i.obtainSecretFromToken(pin)
 			if err != nil {
-				i.ClearSecret()
-
 				if errors.Is(err, libfido2.ErrNoCredentials) {
 					// since the cred ID is the same for all stanzas and it does not match the token,
 					// we can tell the controller to try the next identity
