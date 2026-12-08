@@ -237,7 +237,7 @@ func ParseIdentities(f io.Reader) ([]*Fido2HmacIdentity, error) {
 			continue
 		}
 		if !strings.HasPrefix(line, "AGE-PLUGIN-FIDO2-HMAC-") {
-			return nil, fmt.Errorf("error at line %d: unknown type for this identity: %q", n, line)
+			return nil, fmt.Errorf("error at line %d: unknown identity type, expected AGE-PLUGIN-FIDO2-HMAC-", n)
 		}
 		if !utf8.ValidString(line) {
 			return nil, fmt.Errorf("identities file is not valid UTF-8")

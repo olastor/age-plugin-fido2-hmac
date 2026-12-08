@@ -120,6 +120,17 @@ func TestParseIdentities_Basic(t *testing.T) {
 	assert.Equal(t, id2.String(), ids[1].String())
 }
 
+func TestParseIdentities_UnknownTypeDoesNotEchoLine(t *testing.T) {
+	foreignKey := "AGE-SECRET-KEY-1QYQSZQGPQYQSZQGPQYQSZQGPQYQSZQGPQYQSZQGPQYQSZQGPQYQS3290GG"
+	reader := strings.NewReader("# comment\n\n" + foreignKey + "\n")
+
+	_, err := ParseIdentities(reader)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "line 3")
+	assert.Contains(t, err.Error(), "unknown identity type")
+	assert.NotContains(t, err.Error(), foreignKey)
+}
+
 func TestParseIdentities_Empty(t *testing.T) {
 	reader := strings.NewReader("")
 	_, err := ParseIdentities(reader)
