@@ -229,3 +229,50 @@ func TestIdentity_SecretKeyNeverSerialized(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, parsed.secretKey)
 }
+
+func TestUnwrap_NativeStanzas_ClearsSecretOnSuccess(t *testing.T) {
+	for _, pq := range []bool{false, true} {
+		secret := make([]byte, 32)
+		_, err := rand.Read(secret)
+		require.NoError(t, err)
+
+		owner := &Fido2HmacIdentity{secretKey: append([]byte(nil), secret...)}
+		var recipient age.Recipient
+		if pq {
+			hybridIdentity, err := owner.HybridIdentity()
+			require.NoError(t, err)
+			recipient = hybridIdentity.Recipient()
+		} else {
+			x25519Identity, err := owner.X25519Identity()
+			require.NoError(t, err)
+			recipient = x25519Identity.Recipient()
+		}
+
+		fileKey := make([]byte, 16)
+		_, err = rand.Read(fileKey)
+		require.NoError(t, err)
+
+		stanzas, err := recipient.Wrap(fileKey)
+		require.NoError(t, err)
+
+		mockDevice := &MockFido2Device{HmacSecret: secret}
+		id := &Fido2HmacIdentity{
+			Version: 2,
+			Salt:    make([]byte, 32),
+			CredId:  make([]byte, 50),
+			Device:  mockDevice,
+			UI:      newMockUI(nil, nil, nil),
+		}
+
+		fileKey2, err := id.Unwrap(stanzas)
+		require.NoError(t, err)
+		assert.Equal(t, fileKey, fileKey2)
+
+		assert.Nil(t, id.secretKey, "pq=%v: secret should be cleared after a successful unwrap", pq)
+		assert.Equal(t, make([]byte, 32), mockDevice.HmacSecret, "pq=%v: buffer returned by the device should be zeroed", pq)
+
+		id.Device = nil
+		_, err = id.Unwrap(stanzas)
+		assert.Error(t, err, "pq=%v: a second unwrap should need the token again", pq)
+	}
+}
