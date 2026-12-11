@@ -125,21 +125,58 @@ func (i *Fido2HmacIdentity) obtainSecretFromToken(pin string) (string, error) {
 		return pin, fmt.Errorf("device not specified, cannot obtain secret")
 	}
 
-	if i.RequirePin && pin == "" {
-		msg := "Please enter your PIN:"
-		var err error
-		pin, err = i.RequestSecret(msg)
-		if err != nil {
+	msg := "Please enter your PIN:"
+	for attempt := 1; ; attempt++ {
+		if i.RequirePin && pin == "" {
+			var err error
+			pin, err = i.RequestSecret(msg)
+			if err != nil {
+				return pin, err
+			}
+		}
+
+		err := i.LoadSecret(pin)
+		if err == nil {
+			return pin, nil
+		}
+		if errors.Is(err, libfido2.ErrPinAuthBlocked) {
+			return "", fmt.Errorf("too many wrong PINs: remove and reinsert the token, then try again: %w", err)
+		}
+		var ferr libfido2.Error
+		if errors.As(err, &ferr) && ferr.Code == fidoErrPinBlocked {
+			return "", fmt.Errorf("the token's PIN is blocked; only a reset, which destroys this credential, clears it: %w", err)
+		}
+		// The PIN goes back with other errors: the stanza loop reuses it when a stanza only failed to match this token.
+		if !i.RequirePin || !errors.Is(err, libfido2.ErrPinInvalid) {
 			return pin, err
 		}
+		if attempt >= maxPinAttempts {
+			return "", err
+		}
+		// A script that reads a secret should not fail on one mistyped PIN; the token's own counter still limits the attempts.
+		pin = ""
+		msg = "Wrong PIN. Please enter your PIN:"
+		if rc, ok := i.Device.(retryCounter); ok {
+			if left, rerr := rc.RetryCount(); rerr == nil {
+				// The last attempt is left to a deliberate retry: failing it blocks the PIN for good, and only a reset clears that.
+				if left <= 1 {
+					return "", fmt.Errorf("wrong PIN, %d attempt left before the token blocks the PIN permanently; not asking again: %w", left, err)
+				}
+				msg = fmt.Sprintf("Wrong PIN, %d attempts left before the token locks. Please enter your PIN:", left)
+			}
+		}
 	}
+}
 
-	err := i.LoadSecret(pin)
-	if err != nil {
-		return pin, err
-	}
+// fidoErrPinBlocked is FIDO_ERR_PIN_BLOCKED, which go-libfido2 returns as a bare libfido2.Error.
+const fidoErrPinBlocked = 0x32
 
-	return pin, nil
+// maxPinAttempts matches the three consecutive failures after which a FIDO2 token blocks PIN use until it is reinserted.
+const maxPinAttempts = 3
+
+// retryCounter is implemented by devices that can report the remaining PIN attempts.
+type retryCounter interface {
+	RetryCount() (int, error)
 }
 
 func (i *Fido2HmacIdentity) Wrap(fileKey []byte) ([]*age.Stanza, error) {
