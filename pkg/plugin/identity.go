@@ -93,6 +93,10 @@ func (i *Fido2HmacIdentity) LoadSecret(pin string) error {
 		return fmt.Errorf("pin required for this identity")
 	}
 
+	if !i.Device.HasCredential(i.CredId) {
+		return libfido2.ErrNoCredentials
+	}
+
 	err := i.DisplayMessage("Please touch your token...")
 	if err != nil {
 		return err

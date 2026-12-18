@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"filippo.io/age"
+	"github.com/olastor/go-libfido2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -65,6 +66,25 @@ func TestLoadSecret_Success(t *testing.T) {
 	err = id.LoadSecret("")
 	require.NoError(t, err)
 	assert.Equal(t, secret, id.secretKey)
+}
+
+func TestLoadSecret_ForeignCredentialSkipsTouch(t *testing.T) {
+	var messages []string
+	id := &Fido2HmacIdentity{
+		Version: 2,
+		Salt:    make([]byte, 32),
+		CredId:  make([]byte, 50),
+		Device:  &MockFido2Device{ForeignCred: true},
+		UI: newMockUI(nil, func(msg string) error {
+			messages = append(messages, msg)
+			return nil
+		}, nil),
+	}
+
+	err := id.LoadSecret("")
+	assert.ErrorIs(t, err, libfido2.ErrNoCredentials)
+	assert.Empty(t, messages)
+	assert.Nil(t, id.secretKey)
 }
 
 func TestLoadSecret_AlreadyLoaded(t *testing.T) {

@@ -16,6 +16,8 @@ type Fido2Device interface {
 	GetHmacSecret(credId []byte, salt []byte, pin string) ([]byte, error)
 	// Info returns device information including capabilities and extensions.
 	Info() (*libfido2.DeviceInfo, error)
+	// HasCredential reports whether the credential belongs to this device, without a touch.
+	HasCredential(credId []byte) bool
 }
 
 // LibFido2Device wraps a *libfido2.Device to implement the Fido2Device interface.
@@ -46,6 +48,11 @@ func (d *LibFido2Device) GetHmacSecret(credId []byte, salt []byte, pin string) (
 	return getHmacSecret(d.device, credId, salt, pin)
 }
 
+// HasCredential reports whether the credential belongs to this device, without a touch.
+func (d *LibFido2Device) HasCredential(credId []byte) bool {
+	return hasCredential(d.device, credId)
+}
+
 // Info returns device information.
 func (d *LibFido2Device) Info() (*libfido2.DeviceInfo, error) {
 	return d.device.Info()
@@ -62,6 +69,7 @@ type MockFido2Device struct {
 	GetHmacSecretErr error
 	InfoValue        *libfido2.DeviceInfo
 	InfoErr          error
+	ForeignCred      bool
 }
 
 // HasPinSet returns the configured PIN status for testing.
@@ -82,4 +90,9 @@ func (m *MockFido2Device) GetHmacSecret(credId []byte, salt []byte, pin string) 
 // Info returns pre-configured device info for testing.
 func (m *MockFido2Device) Info() (*libfido2.DeviceInfo, error) {
 	return m.InfoValue, m.InfoErr
+}
+
+// HasCredential reports false when the mock is configured with a foreign credential.
+func (m *MockFido2Device) HasCredential(credId []byte) bool {
+	return !m.ForeignCred
 }
