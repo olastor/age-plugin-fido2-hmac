@@ -54,6 +54,18 @@ func (r *Fido2HmacRecipient) String() string {
 	}
 }
 
+// WrapWithLabels labels MLKEM768X25519 (version 3) recipients "postquantum".
+func (r *Fido2HmacRecipient) WrapWithLabels(fileKey []byte) ([]*age.Stanza, []string, error) {
+	stanzas, err := r.Wrap(fileKey)
+	if err != nil {
+		return nil, nil, err
+	}
+	if r.Version == 3 {
+		return stanzas, []string{"postquantum"}, nil
+	}
+	return stanzas, nil, nil
+}
+
 func (r *Fido2HmacRecipient) Wrap(fileKey []byte) ([]*age.Stanza, error) {
 	switch r.Version {
 	case 1:

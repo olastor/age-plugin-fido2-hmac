@@ -142,6 +142,18 @@ func (i *Fido2HmacIdentity) obtainSecretFromToken(pin string) (string, error) {
 	return pin, nil
 }
 
+// WrapWithLabels labels the identity "postquantum" when it wraps to MLKEM768X25519.
+func (i *Fido2HmacIdentity) WrapWithLabels(fileKey []byte) ([]*age.Stanza, []string, error) {
+	stanzas, err := i.Wrap(fileKey)
+	if err != nil {
+		return nil, nil, err
+	}
+	if i.Version == 2 && i.PQ {
+		return stanzas, []string{"postquantum"}, nil
+	}
+	return stanzas, nil, nil
+}
+
 func (i *Fido2HmacIdentity) Wrap(fileKey []byte) ([]*age.Stanza, error) {
 	switch i.Version {
 	case 1:

@@ -164,3 +164,37 @@ func TestRecipient_Wrap_Version1_WithMock(t *testing.T) {
 	assert.Equal(t, PLUGIN_NAME, stanzas[0].Type)
 	assert.Len(t, stanzas[0].Args, 4)
 }
+
+func TestRecipient_WrapWithLabels(t *testing.T) {
+	hybridIdentity, err := age.GenerateHybridIdentity()
+	require.NoError(t, err)
+	_, hybridPubKey, err := bech32.Decode(hybridIdentity.Recipient().String())
+	require.NoError(t, err)
+
+	x25519Identity, err := age.GenerateX25519Identity()
+	require.NoError(t, err)
+	_, x25519PubKey, err := bech32.Decode(x25519Identity.Recipient().String())
+	require.NoError(t, err)
+
+	for _, tc := range []struct {
+		version uint16
+		pubKey  []byte
+		labels  []string
+	}{
+		{2, x25519PubKey, nil},
+		{3, hybridPubKey, []string{"postquantum"}},
+	} {
+		rec := &Fido2HmacRecipient{
+			Version:      tc.version,
+			NativePubKey: tc.pubKey,
+			Salt:         make([]byte, 32),
+			CredId:       make([]byte, 50),
+		}
+		var _ age.RecipientWithLabels = rec
+
+		stanzas, labels, err := rec.WrapWithLabels(make([]byte, 16))
+		require.NoError(t, err)
+		require.Len(t, stanzas, 1)
+		assert.Equal(t, tc.labels, labels, "version %d", tc.version)
+	}
+}
