@@ -229,3 +229,31 @@ func TestIdentity_SecretKeyNeverSerialized(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, parsed.secretKey)
 }
+
+func TestIdentity_WrapWithLabels(t *testing.T) {
+	for _, pq := range []bool{false, true} {
+		secret := make([]byte, 32)
+		_, err := rand.Read(secret)
+		require.NoError(t, err)
+
+		id := &Fido2HmacIdentity{
+			Version: 2,
+			Salt:    make([]byte, 32),
+			CredId:  make([]byte, 50),
+			PQ:      pq,
+			Device:  &MockFido2Device{HmacSecret: secret},
+			UI:      newMockUI(nil, func(msg string) error { return nil }, nil),
+		}
+
+		stanzas, labels, err := id.WrapWithLabels(make([]byte, 16))
+		require.NoError(t, err)
+		require.Len(t, stanzas, 1)
+		if pq {
+			assert.Equal(t, "mlkem768x25519", stanzas[0].Type)
+			assert.Equal(t, []string{"postquantum"}, labels)
+		} else {
+			assert.Equal(t, "X25519", stanzas[0].Type)
+			assert.Nil(t, labels)
+		}
+	}
+}
