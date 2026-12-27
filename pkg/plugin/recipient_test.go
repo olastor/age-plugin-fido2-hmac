@@ -207,3 +207,18 @@ func TestWrapWithLabels_Recipient(t *testing.T) {
 		}
 	}
 }
+
+func TestWrapWithLabels_Recipient_Version1(t *testing.T) {
+	rec := &Fido2HmacRecipient{
+		Version: 1,
+		CredId:  make([]byte, 50),
+		Device:  &MockFido2Device{HmacSecret: make([]byte, 32)},
+		UI:      newMockUI(nil, func(msg string) error { return nil }, nil),
+	}
+
+	stanzas, labels, err := rec.WrapWithLabels(make([]byte, 16))
+	require.NoError(t, err)
+	require.Len(t, stanzas, 1)
+	assert.Equal(t, PLUGIN_NAME, stanzas[0].Type)
+	assert.Equal(t, []string{"postquantum"}, labels, "symmetric stanzas are post-quantum")
+}

@@ -143,14 +143,15 @@ func (i *Fido2HmacIdentity) obtainSecretFromToken(pin string) (string, error) {
 }
 
 // WrapWithLabels implements [age.RecipientWithLabels] for encrypting with an identity
-// as recipient. Post-quantum (MLKEM768-X25519) stanzas are labeled "postquantum".
+// as recipient. Post-quantum (MLKEM768-X25519) and symmetric (version 1) stanzas
+// are labeled "postquantum".
 func (i *Fido2HmacIdentity) WrapWithLabels(fileKey []byte) ([]*age.Stanza, []string, error) {
 	stanzas, err := i.Wrap(fileKey)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	return stanzas, pqLabels(i.Version == 2 && i.PQ), nil
+	return stanzas, pqLabels(i.Version == 1 || (i.Version == 2 && i.PQ)), nil
 }
 
 func (i *Fido2HmacIdentity) Wrap(fileKey []byte) ([]*age.Stanza, error) {
