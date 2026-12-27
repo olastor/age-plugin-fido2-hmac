@@ -11,7 +11,8 @@ import (
 
 func (r *Fido2HmacRecipient) X25519Recipient() (*age.X25519Recipient, error) {
 	recipientStr, _ := bech32.Encode("age", r.NativePubKey)
-	return age.ParseX25519Recipient(recipientStr)
+	// Non-post-quantum recipients stay supported for compatibility.
+	return age.ParseX25519Recipient(recipientStr) //nolint:staticcheck // SA1019: deliberate
 }
 
 func (r *Fido2HmacRecipient) HybridRecipient() (*age.HybridRecipient, error) {

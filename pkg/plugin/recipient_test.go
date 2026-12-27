@@ -45,7 +45,7 @@ func TestRecipientFormat(t *testing.T) {
 
 func TestRecipient_Wrap_Version2(t *testing.T) {
 	// Generate a valid X25519 key pair to extract a real public key
-	x25519Identity, err := age.GenerateX25519Identity()
+	x25519Identity, err := age.GenerateX25519Identity() //nolint:staticcheck // SA1019: version 2 recipients wrap X25519 keys
 	require.NoError(t, err)
 
 	_, nativePubKey, err := bech32.Decode(x25519Identity.Recipient().String())
