@@ -22,11 +22,38 @@ ttyin -stdin pin
 exec age -d -o plaintext1 -i identity1.txt ciphertext1
 cmp plaintext plaintext1
 
+# encrypting with the pq identity as recipient is labeled postquantum, so age does not warn
+ttyin -stdin pin
+exec env FIDO2_HMAC_PQ=1 age -e -i identity1.txt -o ciphertext2 plaintext
+! stderr 'pq-warning'
+ttyin -stdin pin
+exec age -d -o plaintext2 -i identity1.txt ciphertext2
+cmp plaintext plaintext2
+
+# without a separate identity, the plugin recipient (version 3) is labeled postquantum
+ttyin -stdin yes-pin-no-identity
+exec age-plugin-fido2-hmac -g
+cp stdout out2
+grep -count=1 'age1fido2-hmac' out2
+exec bash -c 'cat out2 | grep -oP "age1fido2-hmac.*" > recipient2.txt'
+! stderr .
+
+exec age -R recipient2.txt -o ciphertext3 plaintext
+! stderr .
+
+ttyin -stdin pin
+exec age -d -o plaintext3 -j fido2-hmac ciphertext3
+cmp plaintext plaintext3
+
 -- pin --
 1234
 -- yes-pin-yes-identity --
 1234
 1
 1
+-- yes-pin-no-identity --
+1234
+1
+2
 -- plaintext --
 this is the plaintext

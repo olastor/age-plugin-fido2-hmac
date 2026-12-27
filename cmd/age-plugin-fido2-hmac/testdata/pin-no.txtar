@@ -25,10 +25,12 @@ exec bash -c 'cat out2 | tail -n1 > identity2.txt'
 ! stderr .
 
 exec age -R recipient1.txt -o ciphertext1 plaintext
-! stderr .
+# X25519 recipients have no postquantum label, so age warns
+stderr 'pq-warning'
 
 exec age -R recipient2.txt -o ciphertext2 plaintext
-! stderr .
+# X25519 recipients have no postquantum label, so age warns
+stderr 'pq-warning'
 
 exec age -d -o plaintext1 -j fido2-hmac ciphertext1
 cmp plaintext plaintext1

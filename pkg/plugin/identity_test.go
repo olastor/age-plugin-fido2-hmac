@@ -229,3 +229,42 @@ func TestIdentity_SecretKeyNeverSerialized(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, parsed.secretKey)
 }
+
+func TestWrapWithLabels_Identity(t *testing.T) {
+	for _, pq := range []bool{false, true} {
+		id := &Fido2HmacIdentity{
+			Version: 2,
+			PQ:      pq,
+			Salt:    make([]byte, 32),
+			CredId:  make([]byte, 50),
+			Device:  &MockFido2Device{HmacSecret: make([]byte, 32)},
+			UI:      newMockUI(nil, nil, nil),
+		}
+
+		stanzas, labels, err := id.WrapWithLabels(make([]byte, 16))
+		require.NoError(t, err)
+		require.Len(t, stanzas, 1)
+		if pq {
+			assert.Equal(t, "mlkem768x25519", stanzas[0].Type)
+			assert.Equal(t, []string{"postquantum"}, labels)
+		} else {
+			assert.Equal(t, "X25519", stanzas[0].Type)
+			assert.Empty(t, labels)
+		}
+	}
+}
+
+func TestWrapWithLabels_Identity_Version1(t *testing.T) {
+	id := &Fido2HmacIdentity{
+		Version: 1,
+		CredId:  make([]byte, 50),
+		Device:  &MockFido2Device{HmacSecret: make([]byte, 32)},
+		UI:      newMockUI(nil, func(msg string) error { return nil }, nil),
+	}
+
+	stanzas, labels, err := id.WrapWithLabels(make([]byte, 16))
+	require.NoError(t, err)
+	require.Len(t, stanzas, 1)
+	assert.Equal(t, PLUGIN_NAME, stanzas[0].Type)
+	assert.Equal(t, []string{"postquantum"}, labels, "symmetric stanzas are post-quantum")
+}

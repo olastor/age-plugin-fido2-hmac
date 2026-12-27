@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"crypto/mlkem"
 	"crypto/rand"
 	"testing"
 
@@ -163,4 +164,61 @@ func TestRecipient_Wrap_Version1_WithMock(t *testing.T) {
 	require.Len(t, stanzas, 1)
 	assert.Equal(t, PLUGIN_NAME, stanzas[0].Type)
 	assert.Len(t, stanzas[0].Args, 4)
+}
+
+func TestWrapWithLabels_Recipient(t *testing.T) {
+	secret := make([]byte, 32)
+	_, err := rand.Read(secret)
+	require.NoError(t, err)
+
+	for _, pq := range []bool{false, true} {
+		id := &Fido2HmacIdentity{
+			Version:   2,
+			PQ:        pq,
+			secretKey: secret,
+			Salt:      make([]byte, 32),
+			CredId:    make([]byte, 50),
+		}
+
+		recipient, err := id.Recipient()
+		require.NoError(t, err)
+
+		var r age.Recipient = recipient
+		_, isLabeled := r.(age.RecipientWithLabels)
+		require.True(t, isLabeled)
+
+		stanzas, labels, err := recipient.WrapWithLabels(make([]byte, 16))
+		require.NoError(t, err)
+		require.Len(t, stanzas, 1)
+		assert.Equal(t, PLUGIN_NAME, stanzas[0].Type)
+
+		// the native stanza type is not kept, only its share in Args[1],
+		// so check that the share matches the label
+		share, err := b64.DecodeString(stanzas[0].Args[1])
+		require.NoError(t, err)
+		if pq {
+			assert.Equal(t, uint16(3), recipient.Version)
+			assert.Equal(t, []string{"postquantum"}, labels)
+			assert.Len(t, share, mlkem.CiphertextSize768+32, "expected an MLKEM768-X25519 share")
+		} else {
+			assert.Equal(t, uint16(2), recipient.Version)
+			assert.Empty(t, labels)
+			assert.Len(t, share, 32, "expected an X25519 share")
+		}
+	}
+}
+
+func TestWrapWithLabels_Recipient_Version1(t *testing.T) {
+	rec := &Fido2HmacRecipient{
+		Version: 1,
+		CredId:  make([]byte, 50),
+		Device:  &MockFido2Device{HmacSecret: make([]byte, 32)},
+		UI:      newMockUI(nil, func(msg string) error { return nil }, nil),
+	}
+
+	stanzas, labels, err := rec.WrapWithLabels(make([]byte, 16))
+	require.NoError(t, err)
+	require.Len(t, stanzas, 1)
+	assert.Equal(t, PLUGIN_NAME, stanzas[0].Type)
+	assert.Equal(t, []string{"postquantum"}, labels, "symmetric stanzas are post-quantum")
 }
