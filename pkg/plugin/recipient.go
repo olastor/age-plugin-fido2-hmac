@@ -54,6 +54,26 @@ func (r *Fido2HmacRecipient) String() string {
 	}
 }
 
+// WrapWithLabels implements [age.RecipientWithLabels]. Version 3 recipients
+// wrap with MLKEM768-X25519 and are labeled "postquantum" like the native
+// age hybrid recipient, so that age does not warn about missing pq protection.
+func (r *Fido2HmacRecipient) WrapWithLabels(fileKey []byte) ([]*age.Stanza, []string, error) {
+	stanzas, err := r.Wrap(fileKey)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return stanzas, pqLabels(r.Version == 3), nil
+}
+
+func pqLabels(pq bool) []string {
+	if pq {
+		return []string{"postquantum"}
+	}
+
+	return nil
+}
+
 func (r *Fido2HmacRecipient) Wrap(fileKey []byte) ([]*age.Stanza, error) {
 	switch r.Version {
 	case 1:
