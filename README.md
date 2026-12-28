@@ -156,12 +156,11 @@ make test
 
 ### E2E Tests
 
-End-to-end tests run against the simulated Nitrokey 3 from the [Nitrokey firmware](https://github.com/Nitrokey/nitrokey-3-firmware). The test device has the pin "1234" and accepts every assertion.
+End-to-end tests are [testscript](https://pkg.go.dev/github.com/rogpeppe/go-internal/testscript) files in `cmd/age-plugin-fido2-hmac/testdata`, run by `go test` with the `e2e` build tag. They need `age` in the PATH and run against the simulated Nitrokey 3 from the [Nitrokey firmware](https://github.com/Nitrokey/nitrokey-3-firmware). The test device has the pin "1234" and accepts every assertion.
 
 Build and start the simulator:
 
 ```bash
-go install github.com/rogpeppe/go-internal/cmd/testscript@latest # check PATH includes $HOME/go/bin/
 sudo dnf install clang clang-devel
 git clone https://github.com/Nitrokey/nitrokey-3-firmware.git
 cd nitrokey-3-firmware/runners/usbip
@@ -171,7 +170,7 @@ cargo run -- --ifs /tmp/test_device.bin
 
 #### Without privileges
 
-This is what the CI/CD pipeline does. The plugin is built with the `e2e` build tag and talks USB/IP to the simulator itself, so no kernel module and no root are needed:
+This is what the CI/CD pipeline does. The plugin talks USB/IP to the simulator itself, so no kernel module and no root are needed:
 
 ```bash
 make test-e2e-usbip
@@ -181,7 +180,7 @@ The `e2e` tag adds support for `FIDO2_TOKEN=usbip://host:port`. Release builds d
 
 #### With a kernel device
 
-To test the regular HID path, attach the simulator as a USB device and run the tests with a normal build:
+To test the regular HID path, attach the simulator as a USB device:
 
 ```bash
 sudo dnf install usbip

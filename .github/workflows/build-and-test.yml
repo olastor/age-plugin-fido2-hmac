@@ -108,10 +108,8 @@ jobs:
           cp nitrokey-3-firmware/target/debug/usbip-runner usbip-runner
           rm -rf nitrokey-3-firmware
 
-      - name: Install age and testscript
-        run: |
-          go install filippo.io/age/cmd/...@v1.4.0
-          go install github.com/rogpeppe/go-internal/cmd/testscript@latest
+      - name: Install age
+        run: go install filippo.io/age/cmd/...@v1.4.0
 
       - name: Start simulator
         run: |
