@@ -85,7 +85,18 @@ func ParseFido2HmacRecipient(recipient string) (*Fido2HmacRecipient, error) {
 		return nil, fmt.Errorf("malformed recipient %s: invalid type %s", recipient, hrp)
 	}
 
+	if len(data) < 2 {
+		return nil, fmt.Errorf("malformed recipient: missing version")
+	}
+
 	format_version := binary.BigEndian.Uint16(data[0:2])
+
+	// MLKEM768X25519 public key is 1216 bytes (1184 ML-KEM-768 + 32 X25519)
+	const pqPubKeySize = 1216
+	minLength := map[uint16]int{1: 3, 2: 67, 3: 2 + pqPubKeySize + 1 + 32}
+	if n, ok := minLength[format_version]; ok && len(data) < n {
+		return nil, fmt.Errorf("malformed recipient: too short for version %d", format_version)
+	}
 
 	switch format_version {
 	case 1:
@@ -105,8 +116,6 @@ func ParseFido2HmacRecipient(recipient string) (*Fido2HmacRecipient, error) {
 			CredId:       data[67:],
 		}, nil
 	case 3:
-		// MLKEM768X25519 public key is 1216 bytes (1184 ML-KEM-768 + 32 X25519)
-		const pqPubKeySize = 1216
 		return &Fido2HmacRecipient{
 			Version:      3,
 			NativePubKey: data[2 : 2+pqPubKeySize],
@@ -135,7 +144,16 @@ func ParseFido2HmacIdentity(identity string) (*Fido2HmacIdentity, error) {
 		return nil, fmt.Errorf("malformed identity %s: invalid type %s", identity, hrp)
 	}
 
+	if len(data) < 2 {
+		return nil, fmt.Errorf("malformed identity: missing version")
+	}
+
 	format_version := binary.BigEndian.Uint16(data[0:2])
+
+	minLength := map[uint16]int{1: 3, 2: 35}
+	if n, ok := minLength[format_version]; ok && len(data) < n {
+		return nil, fmt.Errorf("malformed identity: too short for version %d", format_version)
+	}
 
 	switch format_version {
 	case 1:
@@ -162,16 +180,23 @@ func ParseFido2HmacIdentity(identity string) (*Fido2HmacIdentity, error) {
 func ParseFido2HmacStanza(stanza *age.Stanza) (*Fido2HmacStanza, error) {
 	stanzaData := &Fido2HmacStanza{Body: stanza.Body}
 
+	if len(stanza.Args) == 0 {
+		return nil, fmt.Errorf("stanza has no arguments")
+	}
+
 	stanzaVersionBytes, err := b64.DecodeString(stanza.Args[0])
 	if err != nil {
 		return nil, err
 	}
 
 	// v1 format has no stanza version, so it's recognized by length of salt instead
-	if len(stanzaVersionBytes) == 32 {
+	switch len(stanzaVersionBytes) {
+	case 32:
 		stanzaData.Version = 1
-	} else {
+	case 2:
 		stanzaData.Version = binary.BigEndian.Uint16(stanzaVersionBytes)
+	default:
+		return nil, fmt.Errorf("stanza version is malformed")
 	}
 
 	switch stanzaData.Version {
@@ -198,10 +223,14 @@ func ParseFido2HmacStanza(stanza *age.Stanza) (*Fido2HmacStanza, error) {
 			}
 		}
 	case 2:
+		if len(stanza.Args) != 5 {
+			return nil, fmt.Errorf("invalid length of stanza args: %d", len(stanza.Args))
+		}
+
 		stanzaData.NativeShare = stanza.Args[1]
 
 		requirePin, err := b64.DecodeString(stanza.Args[2])
-		if err != nil {
+		if err != nil || len(requirePin) != 1 {
 			return nil, fmt.Errorf("require pin flag in stanza is malformed")
 		}
 		stanzaData.RequirePin = requirePin[0] == byte(1)
