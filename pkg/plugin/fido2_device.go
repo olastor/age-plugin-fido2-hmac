@@ -51,6 +51,11 @@ func (d *LibFido2Device) Info() (*libfido2.DeviceInfo, error) {
 	return d.device.Info()
 }
 
+// RetryCount returns the PIN attempts left on the device.
+func (d *LibFido2Device) RetryCount() (int, error) {
+	return d.device.RetryCount()
+}
+
 // MockFido2Device is a mock implementation of Fido2Device for testing.
 // It allows configuring expected responses and simulating various device behaviors.
 type MockFido2Device struct {
