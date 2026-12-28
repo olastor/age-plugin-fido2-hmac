@@ -69,6 +69,62 @@ jobs:
           name: plugin-binaries-linux
           path: age-plugin-fido2-hmac*
 
+  e2e:
+    runs-on: ubuntu-latest
+    needs: lint
+    env:
+      NK3_FIRMWARE_REF: c3c8f7b0df26f6147c37c83850cf2c5097c4a675
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Install libfido2
+        run: sudo apt-get update && sudo apt-get install -y libfido2-dev
+
+      - name: Cache simulator
+        id: simulator-cache
+        uses: actions/cache@v4
+        with:
+          path: usbip-runner
+          key: usbip-runner-${{ runner.os }}-${{ env.NK3_FIRMWARE_REF }}
+
+      - name: Check out Nitrokey firmware
+        if: steps.simulator-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: Nitrokey/nitrokey-3-firmware
+          ref: ${{ env.NK3_FIRMWARE_REF }}
+          path: nitrokey-3-firmware
+
+      - name: Build simulator
+        if: steps.simulator-cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get install -y clang libclang-dev
+          (cd nitrokey-3-firmware/runners/usbip && cargo build)
+          cp nitrokey-3-firmware/target/debug/usbip-runner usbip-runner
+          rm -rf nitrokey-3-firmware
+
+      - name: Install age
+        run: go install filippo.io/age/cmd/...@v1.4.0
+
+      - name: Start simulator
+        run: |
+          cp e2e/test_device.bin "$RUNNER_TEMP/test_device.bin"
+          ./usbip-runner --ifs "$RUNNER_TEMP/test_device.bin" > "$RUNNER_TEMP/usbip-runner.log" 2>&1 &
+          # do not probe the port with a connection: the simulator hangs on a client that does not speak USB/IP
+          timeout 30 bash -c 'until ss -ltn | grep -q ":3240 "; do sleep 0.2; done'
+
+      - name: Test
+        run: make test-e2e-usbip
+
+      - name: Simulator log
+        if: failure()
+        run: cat "$RUNNER_TEMP/usbip-runner.log"
+
   # build-darwin-arm64:
   #   runs-on: macos-latest
   #   needs: lint
@@ -199,6 +255,7 @@ jobs:
     needs: [
         "lint",
         "build-linux-amd64",
+        "e2e",
         # "build-darwin-amd64",
         # "build-darwin-arm64",
         "build-windows-amd64",

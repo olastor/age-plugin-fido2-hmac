@@ -156,22 +156,22 @@ make test
 
 ### E2E Tests
 
-End-to-end tests can currently no be run in the CI/CD pipeline because they require a virtual fido2 token to be mounted.
+End-to-end tests are [testscript](https://pkg.go.dev/github.com/rogpeppe/go-internal/testscript) files in `cmd/age-plugin-fido2-hmac/testdata`, run by `go test` with the `e2e` build tag. They need `age` in the PATH and run against the simulated Nitrokey 3 from the [Nitrokey firmware](https://github.com/Nitrokey/nitrokey-3-firmware). The test device has the pin "1234" and accepts every assertion.
 
-Use the following to setup a virtual test device with pin "1234" that always accepts any assertions:
+Build and start the simulator:
 
 ```bash
-go install github.com/rogpeppe/go-internal/cmd/testscript@latest # check PATH includes $HOME/go/bin/
-sudo dnf install usbip clang clang-devel
+sudo dnf install clang clang-devel
 git clone https://github.com/Nitrokey/nitrokey-3-firmware.git
 cd nitrokey-3-firmware/runners/usbip
-cargo build
-cargo run -- --ifs ../../../e2e/test_device.bin
-make attach # separate shell
+cp ../../../e2e/test_device.bin /tmp/test_device.bin # the simulator writes to the file
+cargo run -- --ifs /tmp/test_device.bin
 ```
 
-Then run the tests using:
+Then run the tests, like the CI/CD pipeline does. The plugin talks USB/IP to the simulator itself, so no kernel module and no root are needed:
 
 ```bash
-make test-e2e
+make test-e2e-usbip
 ```
+
+The `e2e` tag adds support for `FIDO2_TOKEN=usbip://host:port`. Release builds do not contain this code. The tests enter wrong pins, so they only accept a `usbip://` device and never use a real token.

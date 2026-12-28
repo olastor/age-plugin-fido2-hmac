@@ -50,7 +50,7 @@ func FindDevice(
 		if err != nil {
 			return nil, err
 		}
-		dev, err := libfido2.NewDevice(devicePathFromEnv)
+		dev, err := openDevicePath(devicePathFromEnv)
 		if err != nil {
 			return nil, err
 		}
