@@ -199,3 +199,35 @@ func TestParseMalformedInput_ReturnsError(t *testing.T) {
 		}, "stanza %s", name)
 	}
 }
+
+func TestUnwrap_Version1_MalformedNonce(t *testing.T) {
+	credId := []byte("credential")
+	ui := newMockUI(nil, func(string) error { return nil }, nil)
+	device := &MockFido2Device{HmacSecret: make([]byte, 32)}
+
+	recipient := &Fido2HmacRecipient{Version: 1, CredId: credId, Device: device, UI: ui}
+	stanzas, err := recipient.Wrap([]byte("0123456789abcdef"))
+	require.NoError(t, err)
+	require.Len(t, stanzas[0].Args, 4)
+
+	_, err = ParseFido2HmacStanza(stanzas[0])
+	require.NoError(t, err, "a 12-byte nonce must be accepted")
+
+	for _, size := range []int{0, 11, 13} {
+		for _, args := range []int{2, 4} {
+			stanza := &age.Stanza{
+				Type: PLUGIN_NAME,
+				Args: append([]string{}, stanzas[0].Args[:args]...),
+				Body: stanzas[0].Body,
+			}
+			stanza.Args[1] = b64.EncodeToString(make([]byte, size))
+
+			device := &MockFido2Device{HmacSecret: make([]byte, 32)}
+			id := &Fido2HmacIdentity{Version: 1, CredId: credId, Device: device, UI: ui}
+			assert.NotPanics(t, func() {
+				_, err := id.Unwrap([]*age.Stanza{stanza})
+				assert.ErrorContains(t, err, "nonce in stanza is malformed")
+			}, "%d-byte nonce, %d args", size, args)
+		}
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"filippo.io/age"
 	page "filippo.io/age/plugin"
 	"github.com/olastor/age-plugin-fido2-hmac/internal/bech32"
+	"golang.org/x/crypto/chacha20poly1305"
 )
 
 var b64 = base64.RawStdEncoding.Strict()
@@ -211,7 +212,7 @@ func ParseFido2HmacStanza(stanza *age.Stanza) (*Fido2HmacStanza, error) {
 		}
 
 		stanzaData.Nonce, err = b64.DecodeString(stanza.Args[1])
-		if err != nil {
+		if err != nil || len(stanzaData.Nonce) != chacha20poly1305.NonceSize {
 			return nil, fmt.Errorf("nonce in stanza is malformed")
 		}
 
