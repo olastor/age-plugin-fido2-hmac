@@ -19,3 +19,5 @@ require (
 	golang.org/x/term v0.49.0 // indirect
 	golang.org/x/tools v0.49.0 // indirect
 )
+
+replace github.com/olastor/go-libfido2 => github.com/olastor-agent/go-libfido2 v0.0.0-20261228223026-c73d5d653589
