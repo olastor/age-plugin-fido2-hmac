@@ -4,9 +4,6 @@ build:
 test: build
 	go test -v ./...
 
-test-e2e:
-	go test -tags e2e -count=1 -v ./cmd/age-plugin-fido2-hmac
-
 test-e2e-usbip:
 	FIDO2_TOKEN="$${FIDO2_TOKEN:-usbip://127.0.0.1:3240}" go test -tags e2e -count=1 -v ./cmd/age-plugin-fido2-hmac
 

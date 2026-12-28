@@ -5,6 +5,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/rogpeppe/go-internal/testscript"
@@ -17,6 +18,11 @@ func TestMain(m *testing.M) {
 }
 
 func TestScripts(t *testing.T) {
+	// the scripts enter wrong PINs, which can lock a real token
+	token := os.Getenv("FIDO2_TOKEN")
+	if !strings.HasPrefix(token, "usbip://") {
+		t.Fatalf("FIDO2_TOKEN must be a simulated device (usbip://host:port), got %q", token)
+	}
 	files, err := filepath.Glob("testdata/*.txtar")
 	if err != nil {
 		t.Fatal(err)
@@ -27,9 +33,7 @@ func TestScripts(t *testing.T) {
 			testscript.Run(t, testscript.Params{
 				Files: []string{file},
 				Setup: func(env *testscript.Env) error {
-					if token, ok := os.LookupEnv("FIDO2_TOKEN"); ok {
-						env.Setenv("FIDO2_TOKEN", token)
-					}
+					env.Setenv("FIDO2_TOKEN", token)
 					return nil
 				},
 			})

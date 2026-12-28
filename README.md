@@ -168,22 +168,10 @@ cp ../../../e2e/test_device.bin /tmp/test_device.bin # the simulator writes to t
 cargo run -- --ifs /tmp/test_device.bin
 ```
 
-#### Without privileges
-
-This is what the CI/CD pipeline does. The plugin talks USB/IP to the simulator itself, so no kernel module and no root are needed:
+Then run the tests, like the CI/CD pipeline does. The plugin talks USB/IP to the simulator itself, so no kernel module and no root are needed:
 
 ```bash
 make test-e2e-usbip
 ```
 
-The `e2e` tag adds support for `FIDO2_TOKEN=usbip://host:port`. Release builds do not contain this code.
-
-#### With a kernel device
-
-To test the regular HID path, attach the simulator as a USB device:
-
-```bash
-sudo dnf install usbip
-make attach # in nitrokey-3-firmware/runners/usbip
-make test-e2e
-```
+The `e2e` tag adds support for `FIDO2_TOKEN=usbip://host:port`. Release builds do not contain this code. The tests enter wrong pins, so they only accept a `usbip://` device and never use a real token.
