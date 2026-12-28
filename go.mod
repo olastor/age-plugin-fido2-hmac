@@ -5,7 +5,7 @@ go 1.26.0
 require filippo.io/age v1.4.0
 
 require (
-	github.com/olastor/go-libfido2 v0.0.0-20250611191617-da5602ad9fbe
+	github.com/olastor/go-libfido2 v0.0.0-20261228220704-28720f105956
 	github.com/rogpeppe/go-internal v1.16.0
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/crypto v0.62.0
@@ -19,5 +19,3 @@ require (
 	golang.org/x/term v0.49.0 // indirect
 	golang.org/x/tools v0.49.0 // indirect
 )
-
-replace github.com/olastor/go-libfido2 => github.com/olastor-agent/go-libfido2 v0.0.0-20261228131422-641555dbce22
