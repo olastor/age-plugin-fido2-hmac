@@ -156,22 +156,35 @@ make test
 
 ### E2E Tests
 
-End-to-end tests can currently no be run in the CI/CD pipeline because they require a virtual fido2 token to be mounted.
+End-to-end tests run against the simulated Nitrokey 3 from the [Nitrokey firmware](https://github.com/Nitrokey/nitrokey-3-firmware). The test device has the pin "1234" and accepts every assertion.
 
-Use the following to setup a virtual test device with pin "1234" that always accepts any assertions:
+Build and start the simulator:
 
 ```bash
 go install github.com/rogpeppe/go-internal/cmd/testscript@latest # check PATH includes $HOME/go/bin/
-sudo dnf install usbip clang clang-devel
+sudo dnf install clang clang-devel
 git clone https://github.com/Nitrokey/nitrokey-3-firmware.git
 cd nitrokey-3-firmware/runners/usbip
-cargo build
-cargo run -- --ifs ../../../e2e/test_device.bin
-make attach # separate shell
+cp ../../../e2e/test_device.bin /tmp/test_device.bin # the simulator writes to the file
+cargo run -- --ifs /tmp/test_device.bin
 ```
 
-Then run the tests using:
+#### Without privileges
+
+This is what the CI/CD pipeline does. The plugin is built with the `e2e` build tag and talks USB/IP to the simulator itself, so no kernel module and no root are needed:
 
 ```bash
+make test-e2e-usbip
+```
+
+The `e2e` tag adds support for `FIDO2_TOKEN=usbip://host:port`. Release builds do not contain this code.
+
+#### With a kernel device
+
+To test the regular HID path, attach the simulator as a USB device and run the tests with a normal build:
+
+```bash
+sudo dnf install usbip
+make attach # in nitrokey-3-firmware/runners/usbip
 make test-e2e
 ```
