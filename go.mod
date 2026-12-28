@@ -17,3 +17,5 @@ require (
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/term v0.49.0 // indirect
 )
+
+replace github.com/olastor/go-libfido2 => github.com/olastor-agent/go-libfido2 v0.0.0-20261228131422-641555dbce22
