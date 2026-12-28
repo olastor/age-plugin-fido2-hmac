@@ -137,6 +137,17 @@ func generateNewCredential(
 	return attest.CredentialID, nil
 }
 
+func hasCredential(device *libfido2.Device, credId []byte) bool {
+	_, err := device.Assertion(
+		RELYING_PARTY,
+		libfido2.RandBytes(32),
+		[][]byte{credId},
+		"",
+		&libfido2.AssertionOpts{UP: libfido2.False},
+	)
+	return !errors.Is(err, libfido2.ErrNoCredentials)
+}
+
 func getHmacSecret(device *libfido2.Device, credId []byte, salt []byte, pin string) ([]byte, error) {
 	if len(salt) != 32 {
 		return nil, errors.New("salt must be 32 bytes")
